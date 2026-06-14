@@ -1,0 +1,2 @@
+"""Fuel routing application."""
+
