@@ -91,6 +91,9 @@ The API will be available on `http://localhost:8000`.
 The container uses Django's built-in defaults, so you can run it without creating a `.env` file.
 If you want to override settings, copy `.env.example` to `.env` and add your values there before starting Docker.
 
+Troubleshooting:
+- If you see `no such table: routing_fuelstation`, run `docker compose exec web python manage.py migrate --noinput` and then import the CSV again with `docker compose exec web python manage.py import_fuel_prices /app/fuel-prices-for-be-assessment.csv`.
+
 ## Example Request
 
 ```bash

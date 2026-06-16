@@ -8,6 +8,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db.utils import OperationalError
 
 from .fuel_optimizer import FuelOptimizer, FuelStopPlan, FuelPlanningError
 from .geocoding import (
@@ -30,6 +31,10 @@ class RouteGeocodingError(RoutePlanningServiceError):
 
 class RouteRoutingError(RoutePlanningServiceError):
     """Raised when the routing provider cannot calculate the route."""
+
+
+class RouteDataNotReadyError(RoutePlanningServiceError):
+    """Raised when fuel station data has not been loaded yet."""
 
 
 @dataclass(frozen=True)
@@ -78,11 +83,15 @@ class RoutePlanningService:
             return cached
 
         try:
+            stations = self.station_repository.load_all(allowed_country_codes=("US",))
             start_location = self.geocoder.geocode(start, countrycodes="us")
             destination_location = self.geocoder.geocode(destination, countrycodes="us")
             route = self.routing_provider.get_route(start_location, destination_location)
-            stations = self.station_repository.load_all(allowed_country_codes=("US",))
             stops = self.optimizer.build_plan(route.points, route.distance_miles, stations)
+        except OperationalError as exc:
+            raise RouteDataNotReadyError(
+                "Fuel station data is not ready yet. Run migrations and import the CSV before calling this endpoint."
+            ) from exc
         except (LocationNotFoundError, GeocodingError) as exc:
             raise RouteGeocodingError(str(exc)) from exc
         except (RouteNotFoundError, RoutingServiceError) as exc:
